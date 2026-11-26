@@ -9,8 +9,8 @@ from env.base import BaseEnvParams, BaseEnvState, BaseEnv
 
 class AutoResetWrapper(equinox.Module):
     env: BaseEnv = equinox.field(static=True)
-    env_params: BaseEnvParams = equinox.field(static=True)
-    init_state: BaseEnvState = equinox.field(static=True)
+    env_params: BaseEnvParams
+    init_state: BaseEnvState
 
     @equinox.filter_jit
     def reset(
@@ -21,7 +21,6 @@ class AutoResetWrapper(equinox.Module):
         # init_state: BaseEnvState | None,
     ) -> Tuple[chex.Array, BaseEnvState]:
         # Just call original reset
-        jax.debug.print("Autoreset!")
         obs, state = self.env.reset(key, self.env_params, self.init_state)
         return obs, state
 

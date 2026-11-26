@@ -1,0 +1,11 @@
+Initialised policy from artifacts/robotaxi_bc.msgpack
+Initial log_std set to -3.0
+Initial policy | success True | steps 1827 | return +127.8 | goal distance 0.99
+Update    1/60 | reward +0.041 | episodes   0 | loss +0.074 | eval success  | eval return +0.0 | time     5s
+Update   10/60 | reward +0.032 | episodes   0 | loss +0.209 | eval success True | eval return +127.6 | time    28s
+Update   20/60 | reward +0.027 | episodes   0 | loss -0.093 | eval success True | eval return +127.7 | time    57s
+Update   30/60 | reward +0.010 | episodes   0 | loss +0.013 | eval success True | eval return +131.7 | time    83s
+Update   40/60 | reward -0.002 | episodes   0 | loss +0.136 | eval success True | eval return +133.3 | time   110s
+Update   50/60 | reward +0.008 | episodes   0 | loss +0.097 | eval success True | eval return +132.8 | time   141s
+Update   60/60 | reward -0.004 | episodes   0 | loss +0.183 | eval success True | eval return +131.9 | time   167s
+Training finished. Checkpoints: artifacts/robotaxi_ppo.msgpack, artifacts/robotaxi_ppo_final.msgpack

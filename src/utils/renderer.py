@@ -214,19 +214,21 @@ class PygameFrontend:
 
     def handle_keys(self):
         keys = pygame.key.get_pressed()
-        action = jnp.array([0.0, 0.0], dtype=jnp.float32)
-        if keys[pygame.K_UP] or keys[pygame.K_w]:
-            action += jnp.array([0, 1])
-        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
-            action += jnp.array([0, -1])
-        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
-            action += jnp.array([-1, 0])
-        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
-            action += jnp.array([1, 0])
 
-        action = (
-            action / jnp.linalg.norm(action) if jnp.any(jnp.abs(action) > 0) else action
-        )
+        action = jnp.array([0.0, 0.0], dtype=jnp.float32)
+
+        if keys[pygame.K_UP] or keys[pygame.K_w]:
+            action = action.at[0].set(self.params.max_acceleration)
+
+        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+            action = action.at[0].set(-self.params.max_acceleration)
+
+        if keys[pygame.K_LEFT] or keys[pygame.K_a]:
+            action = action.at[1].set(-self.params.max_steering_angle)
+
+        if keys[pygame.K_RIGHT] or keys[pygame.K_d]:
+            action = action.at[1].set(self.params.max_steering_angle)
+
         return action
 
     def run(self):

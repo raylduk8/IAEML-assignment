@@ -1,0 +1,34 @@
+Demonstration  1/24 | steps 1767 | final goal distance 0.99 | reward +100.0
+Demonstration  2/24 | steps  610 | final goal distance 0.99 | reward +100.0
+Demonstration  3/24 | steps 1194 | final goal distance 0.99 | reward +100.0
+Demonstration  4/24 | steps 1058 | final goal distance 1.00 | reward +100.0
+Demonstration  5/24 | steps  591 | final goal distance 0.99 | reward +100.0
+Demonstration  6/24 | steps 1697 | final goal distance 1.00 | reward +100.0
+Demonstration  7/24 | steps 1771 | final goal distance 0.99 | reward +100.0
+Demonstration  8/24 | steps 1289 | final goal distance 0.99 | reward +100.0
+Demonstration  9/24 | steps 1766 | final goal distance 0.99 | reward +100.0
+Demonstration 10/24 | steps 1157 | final goal distance 0.99 | reward +100.0
+Demonstration 11/24 | steps 1765 | final goal distance 1.00 | reward +100.0
+Demonstration 12/24 | steps 1284 | final goal distance 1.00 | reward +100.0
+Demonstration 13/24 | steps 1264 | final goal distance 0.99 | reward +100.0
+Demonstration 14/24 | steps 1575 | final goal distance 0.99 | reward +100.0
+Demonstration 15/24 | steps 1911 | final goal distance 0.99 | reward +100.0
+Demonstration 16/24 | steps 1700 | final goal distance 1.00 | reward +100.0
+Demonstration 17/24 | steps  632 | final goal distance 1.00 | reward +100.0
+Demonstration 18/24 | steps 1766 | final goal distance 0.99 | reward +100.0
+Demonstration 19/24 | steps 1765 | final goal distance 0.99 | reward +100.0
+Demonstration 20/24 | steps 1772 | final goal distance 0.99 | reward +100.0
+Demonstration 21/24 | steps 1139 | final goal distance 0.99 | reward +100.0
+Demonstration 22/24 | steps 1771 | final goal distance 0.99 | reward +100.0
+Demonstration 23/24 | steps 1770 | final goal distance 0.99 | reward +100.0
+Demonstration 24/24 | steps 1847 | final goal distance 1.00 | reward +100.0
+Collected 34861 transitions (9.9 MB)
+BC step    0 | MSE 0.599059
+BC step  500 | MSE 0.126110
+BC step 1000 | MSE 0.035758
+BC step 1500 | MSE 0.064695
+BC step 2000 | MSE 0.023347
+BC step 2500 | MSE 0.052313
+BC step 2999 | MSE 0.031231
+Behaviour-cloning checkpoint saved to artifacts/robotaxi_bc.msgpack
+BC policy rollout: steps 1827 | goal distance 0.99 | return +127.8
