@@ -1,29 +1,12 @@
 # Assignment 1: Robotaxi Environment
 
-**Student:** Alisa Safonova  
-**Course:** Introduction to Artificial Intelligence and Machine Learning
+**Student:** Alisa Safonova, a.safonova@innopolis.university
 
-## 1. Introduction
-
-The goal of this assignment was to implement a custom environment for a robotaxi agent using JAX. The environment should simulate a vehicle moving through a map, avoiding obstacles, and reaching a specified destination.
-
-The original environment provided basic functionality, including map generation, obstacle handling, pathfinding, collision detection, and ray-based perception. However, its movement model was relatively simple: the agent could directly change its position using a movement vector.
-
-For this assignment, I extended the original environment by introducing a more realistic vehicle model. Instead of directly controlling the position, the agent now controls the vehicle through acceleration and steering angle.
-
-The main objectives of the implementation were:
-
-- Implement a vehicle dynamics model.
-- Define an appropriate action space.
-- Extend the observation space with information about the vehicle and its destination.
-- Design a reward function that encourages the agent to reach the goal while avoiding collisions.
-- Integrate the new environment with the existing simulation and visualization tools.
-
-## 2. Vehicle Dynamics Model
+## 1. Vehicle Dynamics Model
 
 ### 2.1. Choice of the Model
 
-For the vehicle dynamics, I selected the **Kinematic Bicycle Model**.
+For the vehicle dynamics, I selected the Kinematic Bicycle Model.
 
 This model represents a vehicle as a simplified bicycle, where the two front wheels are treated as one wheel and the two rear wheels are treated as another. It provides a relatively simple way to simulate vehicle movement while considering its speed and steering direction.
 
@@ -33,23 +16,17 @@ The model was selected because it is computationally efficient and suitable for 
 
 The vehicle state contains the following information:
 
-- \(x\): horizontal position of the vehicle.
-- \(y\): vertical position of the vehicle.
-- \(v\): current vehicle speed.
-- \(\theta\): vehicle heading angle.
-- \(t\): current simulation step.
+- $x$: horizontal position of the vehicle.
+- $y$: vertical position of the vehicle.
+- $v$: current vehicle speed.
+- $\theta$: vehicle heading angle.
+- $t$: current simulation step.
 
 The environment also maintains additional information inherited from the original implementation, such as the goal position, static obstacles, moving obstacles, and the calculated path.
 
 The vehicle's forward direction is represented by a two-dimensional vector:
 
-\[
-d =
-\begin{bmatrix}
-\cos(\theta) \\
-\sin(\theta)
-\end{bmatrix}
-\]
+$d = \begin{bmatrix} \cos(\theta) \\ \sin(\theta) \end{bmatrix}$
 
 This vector determines the direction in which the vehicle moves.
 
@@ -57,18 +34,12 @@ This vector determines the direction in which the vehicle moves.
 
 The action space is continuous and contains two values:
 
-\[
-a_t =
-\begin{bmatrix}
-a \\
-\delta
-\end{bmatrix}
-\]
+$ a_t = \begin{bmatrix} a \\ \delta \end{bmatrix}$
 
 Where:
 
-- \(a\) is the acceleration command.
-- \(\delta\) is the steering angle.
+- $a$ is the acceleration command
+- $\delta$ is the steering angle
 
 The acceleration controls whether the vehicle speeds up or slows down. The steering angle controls the direction of the vehicle.
 
@@ -91,48 +62,32 @@ The vehicle movement is calculated using the Kinematic Bicycle Model.
 
 First, the speed is updated:
 
-\[
-v_{t+1} =
-v_t + (a_t - c_r v_t)\Delta t
-\]
+$v_{t+1} = v_t + (a_t - c_r v_t)\Delta t$
 
 Where:
 
-- \(v_t\) is the current speed.
-- \(a_t\) is the acceleration command.
-- \(c_r\) is the rolling resistance coefficient.
-- \(\Delta t\) is the simulation time step.
+- $v_t$ is the current speed.
+- $a_t$ is the acceleration command.
+- $c_r$ is the rolling resistance coefficient.
+- $\Delta t$ is the simulation time step.
 
 The rolling resistance term reduces the vehicle speed over time. This prevents the vehicle from maintaining its speed indefinitely when no acceleration is applied.
 
 The resulting speed is limited to the range:
 
-\[
-0 \leq v_{t+1} \leq v_{\max}
-\]
+$0 \leq v_{t+1} \leq v_{\max}$
 
 Next, the heading angle is updated:
 
-\[
-\theta_{t+1} =
-\theta_t +
-\frac{v_{t+1}}{L}
-\tan(\delta_t)\Delta t
-\]
+$\theta_{t+1} = \theta_t + \frac{v_{t+1}}{L} \tan(\delta_t)\Delta t$
 
-Where \(L\) is the wheelbase of the vehicle.
+Where $L$ is the wheelbase of the vehicle.
 
 Finally, the vehicle position is updated:
 
-\[
-x_{t+1} =
-x_t + v_{t+1}\cos(\theta_{t+1})\Delta t
-\]
+$x_{t+1} = x_t + v_{t+1}\cos(\theta_{t+1})\Delta t$
 
-\[
-y_{t+1} =
-y_t + v_{t+1}\sin(\theta_{t+1})\Delta t
-\]
+$y_{t+1} = y_t + v_{t+1}\sin(\theta_{t+1})\Delta t$
 
 These equations allow the vehicle to accelerate, slow down, and change its heading gradually.
 
@@ -159,26 +114,13 @@ The final observation contains:
 
 The distance to the goal is calculated as:
 
-\[
-d_{\text{goal}} =
-\sqrt{(x_g-x)^2+(y_g-y)^2}
-\]
+$d_{\text{goal}} = \sqrt{(x_g-x)^2+(y_g-y)^2}$
 
 The direction to the goal is:
 
-\[
-\vec{g} =
-\frac{
-\begin{bmatrix}
-x_g-x \\
-y_g-y
-\end{bmatrix}
-}{
-d_{\text{goal}}+\epsilon
-}
-\]
+$\vec{g} = \frac{\begin{bmatrix}x_g-x \\ y_g-y \end{bmatrix}}{d_{\text{goal}}+\epsilon}$
 
-Where \(\epsilon\) is a small constant used to avoid division by zero.
+Where $\epsilon$ is a small constant used to avoid division by zero.
 
 The collision rays are inherited from the original environment. They provide information about the positions of nearby obstacles and help the agent detect possible collisions.
 
@@ -192,20 +134,13 @@ I used a combination of goal-based, collision-based, and progress-based rewards.
 
 The reward is defined as:
 
-\[
-R_t =
-\begin{cases}
-100, & \text{if the goal is reached} \\
--10, & \text{if a collision occurs} \\
-d_t-d_{t+1}-0.01, & \text{otherwise}
-\end{cases}
-\]
+$R_t =\begin{cases}100, & \text{if the goal is reached} \\ -10, &\text{if a collision occurs} \\ d_t-d_{t+1}-0.01, & \text{otherwise}\end{cases}$
 
 Where:
 
-- \(d_t\) is the distance to the goal before the movement.
-- \(d_{t+1}\) is the distance to the goal after the movement.
-- \(0.01\) is a small penalty for each ordinary simulation step.
+- $d_t$ is the distance to the goal before the movement.
+- $d_{t+1}$ is the distance to the goal after the movement.
+- $0.01$ is a small penalty for each ordinary simulation step.
 
 Each part has a specific purpose:
 
@@ -310,7 +245,7 @@ These improvements could make the simulation more realistic and provide addition
 
 A video demonstration of the implemented environment is provided here:
 
-**Video:** [Insert video link]
+**Video:** [screencast.mp4](screencast.mp4)
 
 The video demonstrates manual control of the vehicle using acceleration and steering inputs.
 
@@ -319,13 +254,13 @@ To reproduce the environment locally, follow these steps:
 1. Clone the repository:
 
 ```bash
-git clone <repository-link>
+git clone https://github.com/raylduk8/IAEML-assignment
 ```
 
 2. Open the project directory:
 
 ```bash
-cd ML_Assignment
+cd IAEML-assignment
 ```
 
 3. Install the required dependencies:
@@ -343,12 +278,12 @@ cd src
 5. Run the environment:
 
 ```bash
-python main.py
+python3 -m main
 ```
 
-The Pygame window will open and display the map, the vehicle, the goal, obstacles, and the planned path.
+The **Pygame** window will open and display the map, the vehicle, the goal, obstacles, and the planned path.
 
-The vehicle can be controlled using W, A, S, D or the arrow keys.
+The vehicle can be controlled using WASD or the arrow keys.
 
 ## 9. Conclusion
 
@@ -359,8 +294,3 @@ The Kinematic Bicycle Model allows the vehicle to move according to acceleration
 The new environment reuses the original map generation, pathfinding, obstacle management, and perception functionality. It was also integrated with the existing Pygame renderer and successfully tested through manual control.
 
 This implementation provides a foundation for applying reinforcement learning algorithms to a more realistic vehicle navigation problem.
-
----
-
-**Student:** Alisa Safonova  
-**Assignment:** IAEML — Assignment 1

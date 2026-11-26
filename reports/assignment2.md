@@ -1,7 +1,6 @@
 # Assignment 2: Reinforcement Learning for the Robotaxi
 
-**Student:** Alisa Safonova  
-**Course:** Introduction to Artificial Intelligence and Machine Learning
+**Student:** Alisa Safonova, a.safonova@innopolis.university
 
 ## 1. Introduction
 
@@ -15,7 +14,7 @@ This report describes how I diagnosed and fixed that problem, how I set up the P
 
 ### 2.1 Environment and task
 
-The experiments use map 1 from the original environment. It is a \(10 \times 20\) grid with a long static block, three horizontal moving obstacles, three vertical moving obstacles, a start at \((2, 1)\), and a goal at \((16, 1)\) in world coordinates. The car must leave the narrow corridor on the left, drive around the top of the static block, pass between the block and an inner wall, and finally approach the goal from above.
+The experiments use map 1 from the original environment. It is a $10 \times 20$ grid with a long static block, three horizontal moving obstacles, three vertical moving obstacles, a start at $(2, 1)$, and a goal at $(16, 1)$ in world coordinates. The car must leave the narrow corridor on the left, drive around the top of the static block, pass between the block and an inner wall, and finally approach the goal from above.
 
 The environment is implemented in JAX and keeps the interface of `BaseEnv`: `init_params()`, `reset()`, `step()`, and `get_observation()`. The vehicle state contains the position, heading, speed, and simulation time. The observation is a 71-dimensional vector:
 
@@ -23,22 +22,18 @@ The environment is implemented in JAX and keeps the interface of `BaseEnv`: `ini
 |---|---:|---|
 | Distance to the reference path | 1 | Divided by 5 in the network input |
 | Direction of the reference path | 2 | Unit vector |
-| Collision rays | 64 | 32 rays \(\times\) 2 coordinates, divided by 5 |
+| Collision rays | 64 | $32\ rays \times 2$ coordinates, divided by 5 |
 | Speed | 1 | Divided by 2 |
 | Distance to goal | 1 | Divided by 20 |
 | Direction to goal | 2 | Unit vector |
 
 The action is continuous and two-dimensional:
 
-\[
-a_t = [a, \delta]^\top,
-\]
+$a_t = [a, \delta]^\top$
 
-where \(a\) is acceleration and \(\delta\) is the steering angle. The policy outputs a tanh-squashed Gaussian action, which is then scaled to the environment limits. The action scale used during training is
+where $a$ is acceleration and $\delta$ is the steering angle. The policy outputs a tanh-squashed Gaussian action, which is then scaled to the environment limits. The action scale used during training is
 
-\[
-s = [a_{\max}, \delta_{\max}] = [2.0, 1.1].
-\]
+$s = [a_{\max}, \delta_{\max}] = [2.0, 1.1].$
 
 ### 2.2 Vehicle dynamics tuning
 
@@ -46,7 +41,7 @@ The original parameters from Assignment 1 were:
 
 | Parameter | Assignment 1 | Assignment 2 |
 |---|---:|---:|
-| Wheelbase \(L\) | 2.0 | 1.5 |
+| Wheelbase $L$ | 2.0 | 1.5 |
 | Maximum speed | 4.0 | 2.0 |
 | Maximum acceleration | 3.0 | 2.0 |
 | Maximum steering angle | 0.6 | 1.1 |
@@ -56,25 +51,19 @@ The original parameters from Assignment 1 were:
 
 The minimum turning radius of the kinematic bicycle model is
 
-\[
-R_{\min} = \frac{L}{\tan(\delta_{\max})}.
-\]
+$R_{\min} = \frac{L}{\tan(\delta_{\max})}$
 
 With the Assignment 1 values this gives
 
-\[
-R_{\min} = \frac{2.0}{\tan(0.6)} \approx 2.92
-\]
+$R_{\min} = \frac{2.0}{\tan(0.6)} \approx 2.92$
 
-map cells. The free strip to the left of the static block is only two cells wide, so a U-turn there would require a diameter of about \(5.84\) cells. That is impossible. Even a simple right turn into the corridor above the block needs more space than was available. Reducing the speed alone does not change \(R_{\min}\), because the curvature of a kinematic bicycle is independent of speed. Speed only changes how quickly the car travels along that curvature.
+map cells. The free strip to the left of the static block is only two cells wide, so a U-turn there would require a diameter of about $5.84$ cells. That is impossible. Even a simple right turn into the corridor above the block needs more space than was available. Reducing the speed alone does not change $R_{\min}$, because the curvature of a kinematic bicycle is independent of speed. Speed only changes how quickly the car travels along that curvature.
 
 With the new values,
 
-\[
-R_{\min} = \frac{1.5}{\tan(1.1)} \approx 0.76
-\]
+$R_{\min} = \frac{1.5}{\tan(1.1)} \approx 0.76$
 
-cells. A U-turn now needs about \(1.53\) cells of width, which fits into the two-cell corridor. Lowering the speed to 2.0 also gives the policy more control steps for the same distance, which makes the tight turns easier to learn.
+cells. A U-turn now needs about $1.53$ cells of width, which fits into the two-cell corridor. Lowering the speed to 2.0 also gives the policy more control steps for the same distance, which makes the tight turns easier to learn.
 
 ### 2.3 Reference path
 
@@ -88,28 +77,13 @@ This is a deliberate change to the environment rather than to the RL algorithm. 
 
 The reward combines a terminal goal reward, a collision penalty, and dense shaping terms:
 
-\[
-R_t =
-\begin{cases}
-+100, & \text{goal reached},\\
--50, & \text{collision},\\
--10 + r_t^{\text{shape}}, & \text{time limit reached},\\
-r_t^{\text{shape}}, & \text{otherwise},
-\end{cases}
-\]
+$R_t = \begin{cases} +100, & \text{goal reached},\\ -50, & \text{collision},\\ -10 + r_t^{\text{shape}}, & \text{time limit reached},\\ r_t^{\text{shape}}, & \text{otherwise}, \end{cases}$
 
 where
 
-\[
-r_t^{\text{shape}} =
-0.5\,(d_t - d_{t+1})
-+ 2.0\,\Delta s_t
-- 0.10\,d_t^{\text{path}}
-+ 0.02\,\langle f_t, u_t \rangle
-- 0.01.
-\]
+$r_t^{\text{shape}} = 0.5\,(d_t - d_{t+1}) + 2.0\,\Delta s_t - 0.10\,d_t^{\text{path}} + 0.02\,\langle f_t, u_t \rangle - 0.01$
 
-Here \(d_t\) is the Euclidean distance to the goal, \(\Delta s_t\) is the progress along the reference route in map cells, \(d_t^{\text{path}}\) is the distance to the route, \(f_t\) is the forward direction of the car, and \(u_t\) is the local direction of the route.
+Here $d_t$ is the Euclidean distance to the goal, $\Delta s_t$ is the progress along the reference route in map cells, $d_t^{\text{path}}$ is the distance to the route, $f_t$ is the forward direction of the car, and $u_t$ is the local direction of the route.
 
 The route-progress term is essential. A pure distance-to-goal reward punishes the correct behaviour at the beginning of the episode: the car has to drive north, away from the goal, before it can go around the block. In my first runs the agent therefore learned to drive straight into the block and collect collisions. The route term rewards the detour, the path-distance term keeps the car near the safe route, and the alignment term rewards pointing in the direction of travel.
 
@@ -117,65 +91,36 @@ The route-progress term is essential. A pure distance-to-goal reward punishes th
 
 The policy and value function share a two-layer MLP with 128 hidden units per layer and ReLU activations. The actor outputs the mean of a Gaussian over the two raw action components. The log standard deviation is a separate learnable parameter vector. The critic outputs a scalar state value.
 
-For a raw action \(z\), the executed action is
+For a raw action $z$, the executed action is
 
-\[
-a = \tanh(z) \odot s,
-\]
+$a = \tanh(z) \odot s$
 
-where \(s\) is the action scale. The log probability includes the tanh correction and the scaling correction:
+where $s$ is the action scale. The log probability includes the tanh correction and the scaling correction:
 
-\[
-\log \pi(a \mid o)
-=
-\sum_i \left[
--\frac{(z_i-\mu_i)^2}{2\sigma_i^2}
--\log \sigma_i
--\frac{1}{2}\log(2\pi)
--\log(1-\tanh(z_i)^2)
--\log s_i
-\right].
-\]
+$\log \pi(a \mid o) = \sum_i \left[-\frac{(z_i-\mu_i)^2}{2\sigma_i^2}-\log \sigma_i-\frac{1}{2}\log(2\pi)-\log(1-\tanh(z_i)^2)-\log s_i\right]$
 
 The PPO objective is the usual clipped surrogate objective:
 
-\[
-L^{\text{policy}} =
--\mathbb{E}\left[
-\min\left(
-\rho_t \hat{A}_t,\;
-\text{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\hat{A}_t
-\right)
-\right],
-\]
+$L^{\text{policy}} = -\mathbb{E}\left[\min\left(\rho_t \hat{A}_t,\;
+\text{clip}(\rho_t, 1-\epsilon, 1+\epsilon)\hat{A}_t\right)\right]$
 
 with
 
-\[
-\rho_t = \frac{\pi_\theta(a_t \mid o_t)}{\pi_{\theta_{\text{old}}}(a_t \mid o_t)}.
-\]
+$\rho_t = \frac{\pi_\theta(a_t \mid o_t)}{\pi_{\theta_{\text{old}}}(a_t \mid o_t)}$
 
 The value loss is
 
-\[
-L^{\text{value}} = \frac{1}{2}\mathbb{E}\left[(V_\theta(o_t)-\hat{R}_t)^2\right],
-\]
+$L^{\text{value}} = \frac{1}{2}\mathbb{E}\left[(V_\theta(o_t)-\hat{R}_t)^2\right]$
 
 and the total loss is
 
-\[
-L = L^{\text{policy}} + 0.5 L^{\text{value}} - c_{\text{ent}} \mathcal{H}.
-\]
+$L = L^{\text{policy}} + 0.5 L^{\text{value}} - c_{\text{ent}} \mathcal{H}$
 
 Advantages are estimated with generalized advantage estimation:
 
-\[
-\delta_t = r_t + \gamma V(o_{t+1}) - V(o_t),
-\]
+$\delta_t = r_t + \gamma V(o_{t+1}) - V(o_t)$
 
-\[
-\hat{A}_t = \delta_t + \gamma\lambda(1-d_t)\hat{A}_{t+1}.
-\]
+$\hat{A}_t = \delta_t + \gamma\lambda(1-d_t)\hat{A}_{t+1}$
 
 The main hyperparameters are listed below.
 
@@ -184,11 +129,11 @@ The main hyperparameters are listed below.
 | Rollout length | 256 steps |
 | Minibatch size | 64 |
 | PPO epochs per rollout | 1 |
-| Learning rate | \(3 \times 10^{-5}\) |
+| Learning rate | $3 \times 10^{-5}$ |
 | Optimizer | Adam, gradient norm clipped to 0.5 |
-| Discount factor \(\gamma\) | 0.99 |
-| GAE parameter \(\lambda\) | 0.95 |
-| Clipping parameter \(\epsilon\) | 0.05 |
+| Discount factor $\gamma$ | 0.99 |
+| GAE parameter $\lambda$ | 0.95 |
+| Clipping parameter $\epsilon$ | 0.05 |
 | Value coefficient | 0.5 |
 | Entropy coefficient | 0.0 |
 | Initial policy log standard deviation | -3.0 |
@@ -202,11 +147,9 @@ The expert follows the reference route with a Stanley controller and brakes when
 
 Behaviour cloning minimizes
 
-\[
-L^{\text{BC}} = \mathbb{E}\left[\lVert \mu_\theta(o) - z^{\text{expert}} \rVert^2\right],
-\]
+$L^{\text{BC}} = \mathbb{E}\left[\lVert \mu_\theta(o) - z^{\text{expert}} \rVert^2\right]$
 
-where \(z^{\text{expert}}\) is the inverse-tanh of the scaled expert action. I used 3,000 Adam steps with learning rate \(10^{-3}\) and batch size 256. The resulting policy reached the goal deterministically in 1,827 steps. I then set the policy log standard deviation to -3.0 and fine-tuned with PPO.
+where $z^{\text{expert}}$ is the inverse-tanh of the scaled expert action. I used 3,000 Adam steps with learning rate $10^{-3}$ and batch size 256. The resulting policy reached the goal deterministically in 1,827 steps. I then set the policy log standard deviation to -3.0 and fine-tuned with PPO.
 
 ## 3. Results
 
@@ -246,7 +189,7 @@ The final agent is stored in `artifacts/robotaxi_ppo.msgpack`. The behaviour-clo
 
 A recording of the best policy is available at:
 
-**Video:** [robotaxi_demo.webm](robotaxi_demo.webm)
+**Video:** [robotaxi_demo.mp4](robotaxi_demo.mp4)
 
 The video shows the car leaving the start corridor, turning around the static block, waiting for the vertical moving obstacles to pass, descending between the block and the inner wall, and reaching the goal. Red rays show the collision sensors, blue is the planned reference route, the blue circle is the agent, and the green circle is the goal.
 
@@ -266,7 +209,7 @@ The implementation uses several optimizations that are relevant on a CPU-only ma
 
 5. **No pathfinding in the inner loop.** In Assignment 1 the path was recomputed every second with a dynamic-programming planner. That planner is expensive and, more importantly, produced a path that the car cannot follow. With the fixed reference route, `step()` only performs collision checks, ray casting, and the bicycle update. The route is computed once during `init_params`.
 
-6. **Normalized observations.** The observation components are scaled to roughly \([-1, 1]\). This stabilizes the value function and made learning noticeably more reliable than feeding distances and speed with very different magnitudes.
+6. **Normalized observations.** The observation components are scaled to roughly $[-1, 1]$. This stabilizes the value function and made learning noticeably more reliable than feeding distances and speed with very different magnitudes.
 
 7. **Behaviour cloning as a sample-efficiency optimization.** PPO from scratch failed to find the route. Cloning the expert gives a useful initial state distribution, after which PPO needs only a small number of updates. The complete experiment uses about 35k demonstration transitions and 15k PPO environment steps, which is small for a continuous-control task.
 
@@ -278,7 +221,7 @@ A full PPO update (256 environment steps plus four gradient steps) took about 2.
 
 ### 5.1 The map was not feasible for the vehicle model
 
-The most important difficulty was not the RL algorithm. It was the geometry. The original maps were designed for the point-mass agent of `BaseEnv`, which can change direction instantly. With a wheelbase of 2.0 and a maximum steering angle of 0.6, the car needs almost six cells to turn around, while the corridor next to the static block is two cells wide. No reward function or PPO hyperparameter can fix that. I first tried changing only the speed, which did not help, because the minimum turning radius depends on the wheelbase and steering angle, not on the speed. After computing \(R_{\min}\), I changed the dynamics to a shorter wheelbase and a larger steering range. The speed reduction then became useful for control precision rather than for feasibility.
+The most important difficulty was not the RL algorithm. It was the geometry. The original maps were designed for the point-mass agent of `BaseEnv`, which can change direction instantly. With a wheelbase of 2.0 and a maximum steering angle of 0.6, the car needs almost six cells to turn around, while the corridor next to the static block is two cells wide. No reward function or PPO hyperparameter can fix that. I first tried changing only the speed, which did not help, because the minimum turning radius depends on the wheelbase and steering angle, not on the speed. After computing $R_{\min}$, I changed the dynamics to a shorter wheelbase and a larger steering range. The speed reduction then became useful for control precision rather than for feasibility.
 
 ### 5.2 The planned path touched the obstacles
 
@@ -290,9 +233,9 @@ My first PPO runs used only distance-to-goal progress and a collision penalty. T
 
 ### 5.4 PPO fine-tuning was unstable
 
-The first fine-tuning attempt used the default PPO settings (learning rate \(3 \times 10^{-4}\), four epochs, entropy bonus 0.01, log standard deviation -1.0). It destroyed the cloned policy within 40 updates: the agent started colliding or timing out even though the initial checkpoint was successful. This is a case of catastrophic forgetting during policy optimization: the cloned policy is a narrow, successful solution, and large policy steps move it out of the successful region.
+The first fine-tuning attempt used the default PPO settings (learning rate $3 \times 10^{-4}$, four epochs, entropy bonus 0.01, log standard deviation -1.0). It destroyed the cloned policy within 40 updates: the agent started colliding or timing out even though the initial checkpoint was successful. This is a case of catastrophic forgetting during policy optimization: the cloned policy is a narrow, successful solution, and large policy steps move it out of the successful region.
 
-I addressed this by using a much smaller learning rate (\(3 \times 10^{-5}\)), one PPO epoch, a tighter clipping range (0.05), no entropy bonus, and a very small initial exploration standard deviation (\(\log \sigma = -3.0\)). These settings keep PPO close to the demonstration policy while still allowing the value function and the policy mean to improve. I also evaluate every 10 updates and keep the fastest successful checkpoint, which is a simple form of model selection.
+I addressed this by using a much smaller learning rate $(3 \times 10^{-5})$, one PPO epoch, a tighter clipping range (0.05), no entropy bonus, and a very small initial exploration standard deviation $(\log \sigma = -3.0)$. These settings keep PPO close to the demonstration policy while still allowing the value function and the policy mean to improve. I also evaluate every 10 updates and keep the fastest successful checkpoint, which is a simple form of model selection.
 
 ### 5.5 Behaviour cloning and recovery states
 
@@ -369,8 +312,3 @@ The keyboard controls are W / Up Arrow for acceleration, S / Down Arrow for brak
 This assignment showed me that RL failures are not always caused by the learning algorithm. In this task the vehicle dynamics and the planned path made the environment effectively infeasible, and no amount of PPO tuning could compensate for that. After adjusting the bicycle model, replacing the boundary-touching shortest path with a clearance-aware reference route, and rewarding progress along that route, the task became solvable.
 
 The final agent is a PPO policy initialized by behaviour cloning. It reaches the goal in 1,821 steps, and every evaluation checkpoint during the 60-update fine-tuning run was successful. The exploration was stable only with small PPO steps and a small initial exploration scale, which was an important practical lesson about fine-tuning a policy that is already successful but fragile.
-
----
-
-**Student:** Alisa Safonova  
-**Assignment:** IAEML - Assignment 2
