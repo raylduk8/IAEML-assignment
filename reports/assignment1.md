@@ -1,51 +1,22 @@
-# Assignment 1: Robotaxi Environment
+# Assignment 1
 
 **Student:** Alisa Safonova, a.safonova@innopolis.university
 
-## 1. Vehicle Dynamics Model
+## 1. Vehicle Model
 
-### 2.1. Choice of the Model
+For this assignment, I developed a motion model for a robotaxi agent using the kinematic bicycle model—a simplified geometric representation of a four-wheeled vehicle’s movement. In this model, the left and right wheels on each axle are consolidated into a single central wheel. This approach facilitates implementation by abstracting away complex physical dynamics, while still allowing for the calculation of parameters such as acceleration and steering, thereby maintaining realistic vehicle motion.
 
-For the vehicle dynamics, I selected the Kinematic Bicycle Model.
+### State and actions
 
-This model represents a vehicle as a simplified bicycle, where the two front wheels are treated as one wheel and the two rear wheels are treated as another. It provides a relatively simple way to simulate vehicle movement while considering its speed and steering direction.
+The vehicle state includes its position $(x, y)$, speed $v$, heading angle $\theta$, and simulation time $t$. In the code, the heading is stored as a forward direction vector:
 
-The model was selected because it is computationally efficient and suitable for reinforcement learning environments. It also provides more realistic movement than directly changing the agent's position.
+$d = [\cos(\theta), \sin(\theta)]$
 
-### 2.2. State Space
+The environment also stores the goal, obstacles, and the path.
 
-The vehicle state contains the following information:
+The agent receives two continuous actions: acceleration $a$, which makes the car speed up or slow down and steering angle $\delta$, which controls how the car turns.
 
-- $x$: horizontal position of the vehicle.
-- $y$: vertical position of the vehicle.
-- $v$: current vehicle speed.
-- $\theta$: vehicle heading angle.
-- $t$: current simulation step.
-
-The environment also maintains additional information inherited from the original implementation, such as the goal position, static obstacles, moving obstacles, and the calculated path.
-
-The vehicle's forward direction is represented by a two-dimensional vector:
-
-$d = \begin{bmatrix} \cos(\theta) \\ \sin(\theta) \end{bmatrix}$
-
-This vector determines the direction in which the vehicle moves.
-
-### 2.3. Action Space
-
-The action space is continuous and contains two values:
-
-$ a_t = \begin{bmatrix} a \\ \delta \end{bmatrix}$
-
-Where:
-
-- $a$ is the acceleration command
-- $\delta$ is the steering angle
-
-The acceleration controls whether the vehicle speeds up or slows down. The steering angle controls the direction of the vehicle.
-
-Both values are limited to predefined ranges to prevent unrealistic control inputs.
-
-The current implementation uses the following parameters:
+The actions are limited to fixed ranges. The initial parameters used for assignment were:
 
 | Parameter | Value |
 |---|---:|
@@ -53,244 +24,62 @@ The current implementation uses the following parameters:
 | Maximum speed | 4.0 |
 | Maximum acceleration | 3.0 |
 | Maximum steering angle | 0.6 |
-| Rolling resistance coefficient | 0.1 |
+| Rolling resistance | 0.1 |
 | Simulation FPS | 60 |
 
-### 2.4. Vehicle Movement Equations
+> Note: These are the initial settings for the first assignment. During the second assignment, they were modified to make the vehicle easier to handle in narrow sections.
 
-The vehicle movement is calculated using the Kinematic Bicycle Model.
+### Vehicle movement
 
-First, the speed is updated:
+The simulation step is $\Delta t = 1 / FPS$. At each step, the environment updates the velocity:
 
-$v_{t+1} = v_t + (a_t - c_r v_t)\Delta t$
+$v_{t+1} = v_t + (a_t - c_r*v_t)*\Delta t$
 
-Where:
+Here, $c_r$ is the rolling resistance coefficient. It slows the vehicle down when no acceleration is applied. The speed is constrained to a range from zero to a maximum value, meaning the vehicle cannot move in reverse. Then the heading and position are then updated, using this formulas:
 
-- $v_t$ is the current speed.
-- $a_t$ is the acceleration command.
-- $c_r$ is the rolling resistance coefficient.
-- $\Delta t$ is the simulation time step.
+$\theta_{t+1} = \theta_t + (\frac{v_{t+1}}{L})*\tan(\delta_t)*\Delta t$
 
-The rolling resistance term reduces the vehicle speed over time. This prevents the vehicle from maintaining its speed indefinitely when no acceleration is applied.
+$x_{t+1} = x_{t} + v_{t+1}*\cos(\theta_{t+1})*\Delta t$
 
-The resulting speed is limited to the range:
+$y_{t+1} = y_{t} + v_{t+1}*\sin(\theta_{t+1})*\Delta t$
 
-$0 \leq v_{t+1} \leq v_{\max}$
+## 2. Observation Space
 
-Next, the heading angle is updated:
+An observation space is information that an agent receives before choosing an action. I have added details about the vehicle and the goal, while retaining the perception features from the original environment:
 
-$\theta_{t+1} = \theta_t + \frac{v_{t+1}}{L} \tan(\delta_t)\Delta t$
-
-Where $L$ is the wheelbase of the vehicle.
-
-Finally, the vehicle position is updated:
-
-$x_{t+1} = x_t + v_{t+1}\cos(\theta_{t+1})\Delta t$
-
-$y_{t+1} = y_t + v_{t+1}\sin(\theta_{t+1})\Delta t$
-
-These equations allow the vehicle to accelerate, slow down, and change its heading gradually.
-
-The implementation also limits the steering angle and acceleration to their predefined maximum values.
-
-One simplification in the current model is that the vehicle cannot move backwards. Negative acceleration reduces its speed, but the minimum speed is zero.
-
-## 3. Observation Space
-
-The observation space provides the information available to the agent when making decisions.
-
-I extended the original observation space while preserving its existing perception features.
-
-The final observation contains:
-
-| Observation | Description |
+| Observation | Meaning |
 |---|---|
-| Distance to path | Distance between the vehicle and the planned path. |
-| Direction of path | Direction vector of the next path segment. |
-| Collision rays | Ray-based information about nearby obstacles. |
-| Speed | Current vehicle speed. |
-| Distance to goal | Distance between the vehicle and the destination. |
-| Direction to goal | Normalized vector pointing towards the destination. |
+| Distance to path | How far the car is from the planned path |
+| Direction of path | Direction of the next path segment |
+| Collision rays | Information about nearby obstacles |
+| Speed | Current vehicle speed |
+| Distance to goal | Distance from the car to the destination |
+| Direction to goal | Direction from the car to the destination |
 
-The distance to the goal is calculated as:
+The direction to the goal is the normalized vector from the car to the destination: is $d_goal = \sqrt{((x_{goal} - x)^2 + (y_{goal} - y)^2)}$
 
-$d_{\text{goal}} = \sqrt{(x_g-x)^2+(y_g-y)^2}$
+The environment combines all observation values into one vector using the `as_vector()` method. This vector can be passed to a reinforcement learning model.
 
-The direction to the goal is:
+## 3. Reward Function
 
-$\vec{g} = \frac{\begin{bmatrix}x_g-x \\ y_g-y \end{bmatrix}}{d_{\text{goal}}+\epsilon}$
+The reward encourages the car to reach the destination and avoid collisions. The original Assignment 1 reward was: $R_t = 100$ when the goal is reached, $R_t = -10$ when a collision occurs, $R_t = d_t - d_{t+1} - 0.01$ during normal movement, where $d_t$ and $d_{t+1}$ are the distances to the goal before and after the movement.
 
-Where $\epsilon$ is a small constant used to avoid division by zero.
+The small step penalty encourages it not to waste time. Reaching the goal gives a large positive reward, while a collision gives a penalty.
 
-The collision rays are inherited from the original environment. They provide information about the positions of nearby obstacles and help the agent detect possible collisions.
+> Note: Subsequently, I modified the reward and penalty system for the agent in assignment 2, as a more in-depth approach was required. A description of this new reward system can be found in the report for assignment 2.
 
-The observation components are combined into a single vector using the `as_vector()` method. This makes the observation suitable for use as input to a reinforcement learning model.
+## 4. Envirinment and Testing
 
-## 4. Reward Function
+The environment is implemented in the file `src/env/robotaxi.py`. The `RobotaxiEnv` class inherits from `BaseEnv`, which allows for the reuse of existing mechanisms: map setup, obstacle handling, pathfinding, collision checking, and ray-based perception. The new environment adds the vehicle speed, acceleration and steering controls, vehicle movement, and the extended observation.
 
-The reward function is designed to encourage the vehicle to reach its destination while avoiding obstacles.
+At each step, the agent reads the acceleration and steering inputs, then updates its speed, heading, and position; it moves dynamic obstacles and updates the simulation time, checks for a goal, a collision, or a time limit, and finally calculates the reward and generates the next observation.
 
-I used a combination of goal-based, collision-based, and progress-based rewards.
+I also changed the simulation controls to ones that are more comfortable for me; now, the controls use the standard WASD layout, where 'W' and 'S' are for moving forward and braking, while 'A' and 'D' are for turning left and right, respectively.
 
-The reward is defined as:
+I’ve completed all three maps, which you can take a look at here: [screencast.mp4](screencast.mp4)
 
-$R_t =\begin{cases}100, & \text{if the goal is reached} \\ -10, &\text{if a collision occurs} \\ d_t-d_{t+1}-0.01, & \text{otherwise}\end{cases}$
+## 5. Limitations and Reflextion
 
-Where:
+This is a simplified model of agent movement, which means certain aspects are inaccessible to the agent. For instance, the agent cannot move backward—a limitation that proved inconvenient even during manual control (when I was navigating the maps myself), forcing me to replay one of the maps several times. As for the agent, while it does have a system of rewards and penalties, it is extremely basic. At one point, while working on the task, I experimented with different vehicle parameters, including speed, acceleration, and rolling resistance—to the extent that the agent would skid, making collisions with walls unavoidable. The reward and penalty system, however, does not account for factors like the steering angle that might cause the agent to skid and crash into an obstacle; As a result, the agent has limited information about some aspects of its own movement, which can make it harder to avoid certain collisions. For the second assignment, I adjusted the vehicle parameters and the reward function, and also added a safer reference route for the map used during training. These changes are described in the second report.
 
-- $d_t$ is the distance to the goal before the movement.
-- $d_{t+1}$ is the distance to the goal after the movement.
-- $0.01$ is a small penalty for each ordinary simulation step.
-
-Each part has a specific purpose:
-
-**Goal reward (+100):**  
-A large positive reward is given when the vehicle reaches the destination. This makes completing the task the main objective.
-
-**Collision penalty (-10):**  
-A negative reward is given when the vehicle collides with an obstacle. This encourages the agent to avoid dangerous situations.
-
-**Progress reward:**  
-The difference between the previous and current distance to the goal rewards the agent for moving closer to its destination. If the vehicle moves away from the goal, this value becomes negative.
-
-**Step penalty (-0.01):**  
-A small penalty is applied during normal movement. It encourages the agent to complete the task without unnecessary delays.
-
-This reward function provides more frequent feedback than a purely sparse reward function, where the agent receives a positive reward only after reaching the destination.
-
-## 5. Environment Integration
-
-The new environment was implemented in a separate file:
-
-`src/env/robotaxi.py`
-
-The `RobotaxiEnv` class inherits from the original `BaseEnv` class.
-
-This approach allows the implementation to reuse existing functionality instead of duplicating it.
-
-The main components inherited from the original environment include:
-
-- Map initialization.
-- Static and moving obstacle management.
-- Pathfinding.
-- Collision detection.
-- Ray-based perception.
-
-The new environment introduces its own parameters, vehicle state, observation structure, and movement logic.
-
-The `step()` method is responsible for updating the vehicle state. During each simulation step, it:
-
-1. Receives acceleration and steering commands.
-2. Updates the vehicle speed.
-3. Calculates the new heading angle.
-4. Updates the vehicle position.
-5. Moves dynamic obstacles.
-6. Updates the simulation time.
-7. Checks whether the goal has been reached, a collision has occurred, or the time limit has expired.
-8. Calculates the reward.
-9. Generates the new observation.
-
-The existing `AutoResetWrapper` is also used to reset the environment after an episode finishes.
-
-### Visualization and Manual Testing
-
-The original Pygame renderer was adapted to support the new action space.
-
-The keyboard controls were changed to represent acceleration and steering instead of direct movement:
-
-- W / Up Arrow: accelerate.
-- S / Down Arrow: decelerate.
-- A / Left Arrow: steer left.
-- D / Right Arrow: steer right.
-
-This allowed me to manually test the vehicle dynamics and check whether the vehicle responds correctly to different control inputs.
-
-## 6. Challenges and Solutions
-
-One of the main challenges was adapting the original environment to a vehicle-based movement model.
-
-The original implementation allowed the agent to move directly in a selected direction. However, a vehicle cannot instantly change its position or heading. Its movement depends on its current speed, acceleration, and steering angle.
-
-To solve this problem, I introduced a separate vehicle state containing the current speed and implemented the Kinematic Bicycle Model.
-
-Another challenge was adapting the existing visualization system. The original keyboard controls generated a two-dimensional movement vector, which was no longer compatible with the new action space.
-
-I modified the keyboard input function to generate acceleration and steering commands instead.
-
-I also extended the observation structure while preserving the original perception features. This allowed the new environment to reuse existing functionality such as pathfinding and collision detection.
-
-Finally, I tested the environment through the Pygame interface. Manual testing confirmed that the vehicle could be controlled using acceleration and steering inputs and that the new movement model worked with the existing simulation.
-
-## 7. Limitations and Possible Improvements
-
-Although the implemented environment works, the current vehicle model has several simplifications.
-
-First, it is a kinematic model rather than a complete physical vehicle model. It does not simulate detailed tire forces, lateral slip, or complex vehicle dynamics.
-
-Second, the vehicle cannot move backwards. Negative acceleration only reduces its speed to zero.
-
-Third, the reward function focuses mainly on reaching the destination and avoiding collisions. It does not explicitly penalize sharp steering changes or excessive acceleration.
-
-Possible future improvements include:
-
-- Adding reverse movement.
-- Introducing penalties for abrupt steering and acceleration.
-- Adding more realistic vehicle dynamics.
-- Improving the reward function to encourage smoother driving.
-- Testing the environment on different maps and configurations.
-
-These improvements could make the simulation more realistic and provide additional challenges for a reinforcement learning agent.
-
-## 8. Video Demonstration and Reproduction
-
-A video demonstration of the implemented environment is provided here:
-
-**Video:** [screencast.mp4](screencast.mp4)
-
-The video demonstrates manual control of the vehicle using acceleration and steering inputs.
-
-To reproduce the environment locally, follow these steps:
-
-1. Clone the repository:
-
-```bash
-git clone https://github.com/raylduk8/IAEML-assignment
-```
-
-2. Open the project directory:
-
-```bash
-cd IAEML-assignment
-```
-
-3. Install the required dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-4. Navigate to the source directory:
-
-```bash
-cd src
-```
-
-5. Run the environment:
-
-```bash
-python3 -m main
-```
-
-The **Pygame** window will open and display the map, the vehicle, the goal, obstacles, and the planned path.
-
-The vehicle can be controlled using WASD or the arrow keys.
-
-## 9. Conclusion
-
-In this assignment, I implemented a custom robotaxi environment using JAX and extended the original environment with vehicle-based dynamics.
-
-The Kinematic Bicycle Model allows the vehicle to move according to acceleration and steering commands instead of directly changing its position. The observation space was extended with information about the vehicle speed and destination, while the reward function encourages progress towards the goal and penalizes collisions.
-
-The new environment reuses the original map generation, pathfinding, obstacle management, and perception functionality. It was also integrated with the existing Pygame renderer and successfully tested through manual control.
-
-This implementation provides a foundation for applying reinforcement learning algorithms to a more realistic vehicle navigation problem.
+This assignment wasn’t particularly difficult, as it didn’t involve training a model—it was simply a matter of creating an environment for a robotaxi. I don’t have much to say about it; the formulas I chose were straightforward, as was the dynamics model for the agent. It was the second assignment that really tested my nerves, as it required refining absolutely everything I had done in the first one.
